@@ -74,8 +74,22 @@
   .clock { text-align: center; }
   .clock .time { font-size: clamp(56px, 13vw, 96px); font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
   .clock .greet { color: var(--muted); margin-top: 8px; font-size: 18px; }
-  body.custom-bg .clock { color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.4); }
-  body.custom-bg .clock .greet { color: rgba(255,255,255,.88); }
+  body.bg-color { background: var(--custom-color); }
+  /* Cards and text follow the background: dark color or photo → dark glass, light color → light glass. */
+  body.on-dark {
+    --surface: rgba(18,18,26,.55); --surface-solid: #20202a; --surface-2: rgba(255,255,255,.1);
+    --bg: #121218; --text: #f1f1f6; --muted: rgba(255,255,255,.7); --border: rgba(255,255,255,.18);
+    --shadow: 0 6px 24px rgba(0,0,0,.4);
+  }
+  body.on-light {
+    --surface: rgba(255,255,255,.7); --surface-solid: #ffffff; --surface-2: rgba(20,20,50,.06);
+    --bg: #f4f3fb; --text: #1b1b24; --muted: #5d5e70; --border: rgba(20,20,50,.12);
+    --shadow: 0 6px 24px rgba(30,30,70,.12);
+  }
+  body.on-dark .clock { color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+  body.on-dark .clock .greet { color: rgba(255,255,255,.88); }
+  body.on-light .clock { color: #17171f; text-shadow: none; }
+  body.on-light .clock .greet { color: #4a4b5c; }
 
   /* ---------- address bar ---------- */
   .bar-wrap { position: relative; margin-top: 32px; }
@@ -94,7 +108,8 @@
   .bar .go:hover { filter: brightness(1.1); }
   @media (max-width: 520px) { .bar .go .eng { display: none; } }
   .hint { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
-  body.custom-bg .hint { color: rgba(255,255,255,.85); }
+  body.on-dark .hint { color: rgba(255,255,255,.85); }
+  body.on-light .hint { color: #4a4b5c; }
   kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 11px; background: var(--surface); }
 
   .engines { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
@@ -119,9 +134,11 @@
   section { margin-top: 36px; }
   .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .sec-head h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; font-weight: 700; }
-  body.custom-bg .sec-head h2 { color: rgba(255,255,255,.9); text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+  body.on-dark .sec-head h2 { color: rgba(255,255,255,.9); text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+  body.on-light .sec-head h2 { color: #4a4b5c; }
   .text-btn { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 13px; padding: 4px 6px; border-radius: 6px; }
-  body.custom-bg .text-btn { color: #fff; }
+  body.on-dark .text-btn { color: #fff; }
+  body.on-light .text-btn { color: #17171f; }
   .text-btn:hover { background: var(--surface-2); }
 
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
@@ -186,6 +203,14 @@
   .swatches { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
   .swatches button { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
   .swatches button.on { border-color: var(--text); }
+  .swatches button, .swatches label.picker { box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .swatches .default-bg { background: linear-gradient(135deg, #e6e2fb, #fbe6dc); font-size: 10px; color: #333; }
+  .swatches label.picker {
+    position: relative; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 3px solid transparent;
+    background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  }
+  .swatches label.picker.on { border-color: var(--text); }
+  .swatches label.picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
   .check { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--text); margin-bottom: 14px; }
   .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
   .btn { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 8px 16px; cursor: pointer; }
@@ -268,7 +293,8 @@
     <label class="field">Browser name<input type="text" name="brand" maxlength="24"></label>
     <label class="field">Your name (for the greeting)<input type="text" name="user" maxlength="24" placeholder="optional"></label>
     <div class="field">Accent color<div class="swatches" id="swatches"></div></div>
-    <label class="field">Background image link (leave empty for the default)<input type="url" name="bg" placeholder="https://…/picture.jpg"></label>
+    <div class="field">Background color<div class="swatches" id="bg-swatches"></div></div>
+    <label class="field">Background image link (optional, shows instead of the color)<input type="url" name="bg" placeholder="https://…/picture.jpg"></label>
     <label class="field">Default search
       <select name="engine" id="engine-select"></select>
     </label>
@@ -311,7 +337,7 @@
     { name: 'Reddit', url: 'https://www.reddit.com' },
     { name: 'Weather', url: 'https://weather.com' },
   ];
-  const DEFAULT_SETTINGS = { brand: 'Elsewhere', user: '', accent: 0, bg: '', engine: 'google', newtab: false, clock24: false };
+  const DEFAULT_SETTINGS = { brand: 'Elsewhere', user: '', accent: 0, bgColor: '', bg: '', engine: 'google', newtab: false, clock24: false };
 
   let settings = { ...DEFAULT_SETTINGS, ...store.get('settings', {}) };
   let tiles = store.get('tiles', DEFAULT_TILES);
@@ -338,10 +364,7 @@
     document.documentElement.style.setProperty('--accent-2', b);
     $('#brand-name').textContent = settings.brand || 'Elsewhere';
     document.title = (settings.brand || 'Elsewhere') + ' Start';
-    if (settings.bg) {
-      document.body.style.setProperty('--custom-bg', `url("${settings.bg.replace(/["\\]/g, '')}")`);
-      document.body.classList.add('custom-bg');
-    } else document.body.classList.remove('custom-bg');
+    applyBackground(settings.bgColor, settings.bg);
     tick();
   }
   const theme = store.get('theme', null);
@@ -351,6 +374,25 @@
     const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next; store.set('theme', next);
   });
+
+  // Background: an image wins over a color; text on the page switches to white or black so it stays readable.
+  const BG_COLORS = ['#ffffff', '#fdf6e3', '#e3f6ec', '#e1effc', '#ece6fd', '#fde4ec', '#ffe8cc', '#2b2d42', '#0f2742', '#123524', '#3b1d47', '#000000'];
+  function isDarkColor(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false;
+    const n = parseInt(m[1], 16), lin = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
+    return .2126 * lin(n >> 16) + .7152 * lin((n >> 8) & 255) + .0722 * lin(n & 255) < .2;
+  }
+  function applyBackground(color, image) {
+    const b = document.body;
+    b.classList.remove('custom-bg', 'bg-color', 'on-dark', 'on-light');
+    if (image) {
+      b.style.setProperty('--custom-bg', `url("${image.replace(/["\\]/g, '')}")`);
+      b.classList.add('custom-bg', 'on-dark');
+    } else if (color) {
+      b.style.setProperty('--custom-color', color);
+      b.classList.add('bg-color', isDarkColor(color) ? 'on-dark' : 'on-light');
+    }
+  }
 
   // ---------- clock ----------
   function tick() {
@@ -565,12 +607,33 @@
     $('#swatches').innerHTML = ACCENTS.map(([a, b], i) =>
       `<button type="button" data-a="${i}" class="${i === pendingAccent ? 'on' : ''}" style="background:linear-gradient(135deg, ${a} 50%, ${b} 50%)" aria-label="Color ${i + 1}"></button>`).join('');
   }
+  let pendingBg = settings.bgColor;
+  function renderBgSwatches() {
+    const custom = pendingBg && !BG_COLORS.includes(pendingBg);
+    $('#bg-swatches').innerHTML =
+      `<button type="button" data-bg="" class="default-bg ${!pendingBg ? 'on' : ''}" title="Default" aria-label="Default background"></button>` +
+      BG_COLORS.map(c => `<button type="button" data-bg="${c}" class="${c === pendingBg ? 'on' : ''}" style="background:${c}" title="${c}" aria-label="Background ${c}"></button>`).join('') +
+      `<label class="picker ${custom ? 'on' : ''}" title="Pick any color"${custom ? ` style="background:${pendingBg}"` : ''}><input type="color" id="bg-picker" value="${pendingBg || '#88aaff'}" aria-label="Pick any background color"></label>`;
+  }
+  function previewBg(c) { pendingBg = c; renderBgSwatches(); applyBackground(pendingBg, sf.bg.value.trim()); }
+  $('#bg-swatches').addEventListener('click', e => {
+    const b = e.target.closest('[data-bg]'); if (b) previewBg(b.dataset.bg);
+  });
+  $('#bg-swatches').addEventListener('input', e => {
+    if (e.target.id !== 'bg-picker') return;
+    pendingBg = e.target.value.toLowerCase();
+    applyBackground(pendingBg, sf.bg.value.trim());
+    const lab = e.target.parentElement; lab.style.background = pendingBg;
+    document.querySelectorAll('#bg-swatches .on').forEach(x => x.classList.remove('on')); lab.classList.add('on');
+  });
+  $('#bg-swatches').addEventListener('change', e => { if (e.target.id === 'bg-picker') renderBgSwatches(); });
   $('#swatches').addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     pendingAccent = +b.dataset.a; renderSwatches();
   });
   $('#settings-btn').addEventListener('click', () => {
     pendingAccent = settings.accent; renderSwatches();
+    pendingBg = settings.bgColor; renderBgSwatches();
     sf.brand.value = settings.brand; sf.user.value = settings.user; sf.bg.value = settings.bg;
     sf.engine.value = settings.engine; sf.newtab.checked = settings.newtab; sf.clock24.checked = settings.clock24;
     $('#settings-dlg').showModal();
@@ -581,9 +644,9 @@
       if (!confirm('Reset your shortcuts, history and settings?')) return;
       store.clear(); location.reload(); return;
     }
-    if (v !== 'ok') return;
+    if (v !== 'ok') { applySettings(); return; } // undo any background preview
     settings = {
-      brand: sf.brand.value.trim() || 'Elsewhere', user: sf.user.value.trim(), accent: pendingAccent,
+      brand: sf.brand.value.trim() || 'Elsewhere', user: sf.user.value.trim(), accent: pendingAccent, bgColor: pendingBg,
       bg: sf.bg.value.trim(), engine: sf.engine.value, newtab: sf.newtab.checked, clock24: sf.clock24.checked,
     };
     store.set('settings', settings);
