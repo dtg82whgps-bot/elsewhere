@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" class="locked">
+<script>if (/^https?:$/.test(location.protocol)) document.documentElement.classList.add('checking');</script>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -221,6 +222,19 @@
   html.locked .top, html.locked main { display: none; }
   #lock { display: none; min-height: 100vh; align-items: center; justify-content: center; padding: 16px; }
   html.locked #lock { display: flex; }
+  html.checking #lock { visibility: hidden; }
+  /* Private mode (only when opened through the Elsewhere proxy server) */
+  .private-row { display: none; justify-content: center; margin-top: 12px; }
+  body.server .private-row { display: flex; }
+  .private-toggle {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; user-select: none;
+    border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(14px); border-radius: 18px; padding: 5px 14px 5px 8px;
+  }
+  .private-toggle .knob { width: 34px; height: 20px; border-radius: 10px; background: var(--surface-2); position: relative; transition: background .15s; }
+  .private-toggle .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
+  .private-toggle.on .knob { background: #1f9d63; }
+  .private-toggle.on .knob::after { left: 16px; }
+  body.server .pw-local { display: none; }
   .lock-card { width: min(360px, 100%); border-radius: 24px; padding: 28px 24px; text-align: center; box-shadow: var(--shadow); }
   .lock-card .lock-icon {
     width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 14px; display: grid; place-items: center;
@@ -290,6 +304,11 @@
     </div>
   </form>
   <div class="engines" id="engines"></div>
+  <div class="private-row">
+    <div class="private-toggle" id="private-toggle" role="switch" tabindex="0" aria-checked="true">
+      <span class="knob"></span><span id="private-label">Private mode on: sites open through your proxy</span>
+    </div>
+  </div>
   <div class="hint">Type a website like <b>youtube.com</b> to go there, or anything else to search. Press <kbd>/</kbd> to jump to the bar.</div>
 
   <div class="quick glass" id="quick"></div>
@@ -338,7 +357,7 @@
     </label>
     <label class="check"><input type="checkbox" name="newtab"> Open sites in a new tab</label>
     <label class="check"><input type="checkbox" name="clock24"> 24-hour clock</label>
-    <div class="field" style="border-top:1px solid var(--border);padding-top:14px">Change password (leave empty to keep it)
+    <div class="field pw-local" style="border-top:1px solid var(--border);padding-top:14px">Change password (leave empty to keep it)
       <input type="password" name="pw1" placeholder="New password" autocomplete="new-password" style="display:block;width:100%;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px">
       <input type="password" name="pw2" placeholder="Type it again" autocomplete="new-password" style="display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px">
     </div>
@@ -379,7 +398,7 @@
     { name: 'Reddit', url: 'https://www.reddit.com' },
     { name: 'Weather', url: 'https://weather.com' },
   ];
-  const DEFAULT_SETTINGS = { brand: 'Elsewhere', user: '', accent: 0, bgColor: '', bg: '', engine: 'google', newtab: false, clock24: false };
+  const DEFAULT_SETTINGS = { brand: 'Elsewhere', user: '', accent: 0, bgColor: '', bg: '', engine: 'google', newtab: false, clock24: false, private: true };
 
   let settings = { ...DEFAULT_SETTINGS, ...store.get('settings', {}) };
   let tiles = store.get('tiles', DEFAULT_TILES);
@@ -458,10 +477,31 @@
   });
 
   // ---------- open / search ----------
+  // On the proxy server with Private mode on, every site goes through /go (the proxy).
+  let serverMode = false;
+  const viaProxy = () => serverMode && settings.private;
+  const proxied = url => viaProxy() && /^https?:/i.test(url) ? '/go#' + encodeURIComponent(url) : url;
   function open(url) {
+    url = proxied(url);
     if (settings.newtab) window.open(url, '_blank', 'noopener');
     else location.href = url;
   }
+  // Links on the page (shortcuts, history, quick results) also go through the proxy in Private mode.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('main a[href^="http"]');
+    if (!a || !viaProxy() || e.defaultPrevented || e.button !== 0) return;
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey || a.target === '_blank') window.open(proxied(a.href), '_blank', 'noopener');
+    else location.href = proxied(a.href);
+  });
+  function renderPrivate() {
+    const t = $('#private-toggle'), on = settings.private;
+    t.classList.toggle('on', on); t.setAttribute('aria-checked', on);
+    $('#private-label').textContent = on ? 'Private mode on: sites open through your proxy' : 'Private mode off: sites open directly';
+  }
+  function togglePrivate() { settings.private = !settings.private; store.set('settings', settings); renderPrivate(); }
+  $('#private-toggle').addEventListener('click', togglePrivate);
+  $('#private-toggle').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); togglePrivate(); } });
   function addHistory(entry) {
     history = [entry, ...history.filter(h => !(h.type === entry.type && h.value === entry.value))].slice(0, 30);
     store.set('history', history); renderHistory();
@@ -690,7 +730,7 @@
     if (v !== 'ok') { sf.pw1.value = sf.pw2.value = ''; applySettings(); return; } // undo any background preview
     settings = {
       brand: sf.brand.value.trim() || 'Elsewhere', user: sf.user.value.trim(), accent: pendingAccent, bgColor: pendingBg,
-      bg: sf.bg.value.trim(), engine: sf.engine.value, newtab: sf.newtab.checked, clock24: sf.clock24.checked,
+      bg: sf.bg.value.trim(), engine: sf.engine.value, newtab: sf.newtab.checked, clock24: sf.clock24.checked, private: settings.private,
     };
     store.set('settings', settings);
     const pw1 = sf.pw1.value, pw2 = sf.pw2.value;
@@ -764,12 +804,24 @@
     const i = $('#lock-pw'), showing = i.type === 'text';
     i.type = showing ? 'password' : 'text'; $('#lock-show').textContent = showing ? 'Show' : 'Hide'; i.focus();
   });
-  $('#lock-btn').addEventListener('click', lock);
+  $('#lock-btn').addEventListener('click', () => {
+    if (!serverMode) return lock();
+    // On the server, locking means logging out for real.
+    const f = document.createElement('form'); f.method = 'post'; f.action = '/logout'; document.body.appendChild(f); f.submit();
+  });
 
   // ---------- start ----------
   applySettings(); renderEngines(); renderTiles(); renderHistory(); updateKind();
   $('#lock-title').textContent = `${settings.brand || 'Elsewhere'} is locked`;
-  if (session.get()) unlock(); else $('#lock-pw').focus();
+  renderPrivate();
+  if (document.documentElement.classList.contains('checking')) {
+    // Opened from a web address: if it's the Elsewhere proxy server, the server's login already protects this page.
+    fetch('/api/session', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(info => {
+      document.documentElement.classList.remove('checking');
+      if (info && info.server) { serverMode = true; document.body.classList.add('server'); unlock(); }
+      else if (session.get()) unlock(); else $('#lock-pw').focus();
+    });
+  } else if (session.get()) unlock(); else $('#lock-pw').focus();
 })();
 </script>
 </body>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Elsewhere</title>
+<style>
+  :root { --bg: #f4f3fb; --bar: #ffffff; --field: #f0eff6; --text: #1b1b24; --muted: #5d5e70; --border: rgba(20,20,50,.12); --accent: #5b4bdb; --ok: #1f9d63; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121218; --bar: #1c1c24; --field: #2a2a33; --text: #ececf3; --muted: #a3a3b6; --border: rgba(255,255,255,.12); --accent: #8b7dff; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--bar); border-bottom: 1px solid var(--border); }
+  .bar button, .bar a.btn {
+    flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: none; color: var(--text);
+    display: grid; place-items: center; cursor: pointer; text-decoration: none;
+  }
+  .bar button:hover, .bar a.btn:hover { background: var(--field); }
+  form { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: var(--field); border-radius: 18px; padding: 0 12px; height: 36px; margin: 0 4px; }
+  form:focus-within { outline: 2px solid var(--accent); }
+  .shield { flex: none; color: var(--ok); display: grid; }
+  #addr { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
+  iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  .status { flex: 1; display: grid; place-items: center; text-align: center; padding: 16px; }
+  .spin { width: 36px; height: 36px; border: 4px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); border-radius: 50%; margin: 0 auto 16px; animation: s .8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .status p { color: var(--muted); margin: 4px 0; word-break: break-all; }
+  .status a { color: var(--accent); }
+  @media (max-width: 520px) { #fwd, #newtab { display: none !important; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="btn" href="/" title="Start page" aria-label="Start page">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
+  </a>
+  <button id="back" title="Back" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button id="fwd" title="Forward" aria-label="Forward"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button id="reload" title="Reload" aria-label="Reload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+  <form id="nav" autocomplete="off">
+    <span class="shield" title="Going through your private proxy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg></span>
+    <input id="addr" type="text" aria-label="Website address or search" placeholder="Search or type a website" spellcheck="false">
+  </form>
+  <button id="newtab" title="Open this page in a new tab" aria-label="Open in new tab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+</div>
+<div class="status" id="status"><div><div class="spin" id="spin"></div><div id="msg">Opening privately…</div><p id="where"></p></div></div>
+<iframe id="frame" title="Website" hidden allow="fullscreen; clipboard-write; autoplay; encrypted-media; picture-in-picture"></iframe>
+
+<script src="/baremux/index.js"></script>
+<script src="/uv/uv.bundle.js"></script>
+<script src="/uv/uv.config.js"></script>
+<script>
+(async () => {
+  // Usage: /go#https://example.com
+  // This page stays open and shows the site in a frame. It has to stay open, because it keeps the proxy connection running.
+  const $ = (id) => document.getElementById(id);
+  const frame = $("frame"), addr = $("addr");
+  const prefix = __uv$config.prefix;
+  const searchUrl = (q) => "https://duckduckgo.com/?q=" + encodeURIComponent(q);
+  const proxyPath = (url) => prefix + __uv$config.encodeUrl(url);
+
+  function toUrl(text) {
+    const t = text.trim();
+    if (!t) return null;
+    if (/^https?:\/\//i.test(t)) { try { return new URL(t).href; } catch { return null; } }
+    if (!/\s/.test(t) && /^([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?(\/.*)?$/i.test(t)) return "https://" + t;
+    return searchUrl(t);
+  }
+  function fail(text) {
+    $("spin")?.remove();
+    $("status").hidden = false; frame.hidden = true;
+    $("msg").innerHTML = text + ' <br><a href="/">Back to start page</a>';
+  }
+
+  // The real site address of whatever the frame is showing.
+  function currentSiteUrl() {
+    try {
+      const p = frame.contentWindow.location.pathname + frame.contentWindow.location.search + frame.contentWindow.location.hash;
+      if (p.startsWith(prefix)) return __uv$config.decodeUrl(p.slice(prefix.length));
+    } catch {}
+    return null;
+  }
+
+  let ready = false;
+  async function start() {
+    if (!("serviceWorker" in navigator)) throw new Error("This browser can't run the proxy. Try Chrome, Edge or Firefox (not a private window in Firefox).");
+    // serviceWorker.ready would never resolve here, because this page is outside the worker's scope.
+    const reg = await navigator.serviceWorker.register("/uv/sw.js", { scope: prefix });
+    const sw = reg.installing || reg.waiting || reg.active;
+    if (sw && sw.state !== "activated") {
+      await new Promise((resolve) => {
+        sw.addEventListener("statechange", () => sw.state === "activated" && resolve());
+        setTimeout(resolve, 5000);
+      });
+    }
+    const wispUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/wisp/";
+    const connection = new BareMux.BareMuxConnection("/baremux/worker.js");
+    await connection.setTransport("/epoxy/index.mjs", [{ wisp: wispUrl }]);
+    ready = true;
+  }
+
+  function go(url) {
+    addr.value = url;
+    document.title = new URL(url).hostname;
+    if (location.hash.slice(1) !== encodeURIComponent(url)) history.replaceState(null, "", "#" + encodeURIComponent(url));
+    $("status").hidden = true; frame.hidden = false;
+    frame.src = proxyPath(url);
+  }
+
+  frame.addEventListener("load", () => {
+    const u = currentSiteUrl();
+    if (!u) return;
+    if (document.activeElement !== addr) addr.value = u;
+    try { document.title = frame.contentDocument.title || new URL(u).hostname; } catch {}
+    history.replaceState(null, "", "#" + encodeURIComponent(u));
+  });
+
+  $("nav").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const u = toUrl(addr.value);
+    if (u && ready) { addr.blur(); go(u); }
+  });
+  addr.addEventListener("focus", () => addr.select());
+  $("back").onclick = () => { try { frame.contentWindow.history.back(); } catch {} };
+  $("fwd").onclick = () => { try { frame.contentWindow.history.forward(); } catch {} };
+  $("reload").onclick = () => { try { frame.contentWindow.location.reload(); } catch { frame.src = frame.src; } };
+  $("newtab").onclick = () => { const u = currentSiteUrl() || addr.value; if (u) window.open("/go#" + encodeURIComponent(u), "_blank", "noopener"); };
+
+  const first = toUrl(decodeURIComponent(location.hash.slice(1)));
+  $("where").textContent = first || "";
+  try { await start(); }
+  catch (e) { console.error(e); return fail("Couldn't start the proxy: " + (e && e.message ? e.message : e)); }
+  if (first) go(first);
+  else { $("status").hidden = true; addr.focus(); }
+
+  window.addEventListener("hashchange", () => {
+    const u = toUrl(decodeURIComponent(location.hash.slice(1)));
+    if (u && u !== currentSiteUrl()) go(u);
+  });
+})();
+</script>
+</body>
+</html>
