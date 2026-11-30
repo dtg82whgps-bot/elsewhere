@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elsewhere Search</title>
+<meta name="description" content="A simple search engine page. Results come from Wikipedia and Wikimedia Commons, with one-click links to search the whole web.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='13' cy='13' r='8' fill='none' stroke='%235b4bdb' stroke-width='4'/><path d='M19 19l8 8' stroke='%23e0703a' stroke-width='4' stroke-linecap='round'/></svg>">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f3f3f6;
+    --text: #1d1d24;
+    --muted: #5f6070;
+    --border: #dcdce4;
+    --link: #3b2fc0;
+    --visited: #7a2a9c;
+    --url: #1f7a4d;
+    --accent: #5b4bdb;
+    --accent-2: #e0703a;
+    --shadow: 0 2px 8px rgba(20, 20, 40, .12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17171c;
+      --surface: #202027;
+      --surface-2: #2a2a33;
+      --text: #e9e9f0;
+      --muted: #a2a2b3;
+      --border: #3a3a46;
+      --link: #a99dff;
+      --visited: #d59bf0;
+      --url: #6fd0a0;
+      --accent: #8b7dff;
+      --accent-2: #ff9a62;
+      --shadow: 0 2px 10px rgba(0, 0, 0, .5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17171c;
+    --surface: #202027;
+    --surface-2: #2a2a33;
+    --text: #e9e9f0;
+    --muted: #a2a2b3;
+    --border: #3a3a46;
+    --link: #a99dff;
+    --visited: #d59bf0;
+    --url: #6fd0a0;
+    --accent: #8b7dff;
+    --accent-2: #ff9a62;
+    --shadow: 0 2px 10px rgba(0, 0, 0, .5);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- top-right bar ---------- */
+  .topbar {
+    display: flex; justify-content: flex-end; align-items: center; gap: 12px;
+    padding: 12px 16px; font-size: 14px;
+  }
+  .icon-btn {
+    background: none; border: 0; cursor: pointer; padding: 8px; border-radius: 50%;
+    color: var(--muted); display: inline-flex;
+  }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+
+  /* ---------- logo ---------- */
+  .logo {
+    font-weight: 800; letter-spacing: -0.04em; user-select: none; cursor: pointer;
+    display: inline-flex; align-items: center; gap: .03em; color: var(--text);
+  }
+  .logo .lens { width: .78em; height: .78em; }
+  .logo .alt { color: var(--accent); }
+
+  /* ---------- search box ---------- */
+  .search-wrap { position: relative; width: 100%; }
+  .search-box {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 24px; padding: 0 8px 0 16px; height: 48px;
+  }
+  .search-box:hover, .search-box:focus-within { box-shadow: var(--shadow); border-color: transparent; }
+  .search-wrap.open .search-box { border-radius: 24px 24px 0 0; box-shadow: var(--shadow); border-color: transparent; }
+  .search-box svg { flex: none; color: var(--muted); }
+  .search-box input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+    color: var(--text); font-size: 16px; height: 100%;
+  }
+  .clear-btn { visibility: hidden; }
+  .search-box.has-text .clear-btn { visibility: visible; }
+
+  .suggestions {
+    position: absolute; left: 0; right: 0; top: 48px; z-index: 10;
+    background: var(--surface); border-radius: 0 0 24px 24px; box-shadow: var(--shadow);
+    list-style: none; margin: 0; padding: 4px 0 12px; display: none;
+    border-top: 1px solid var(--border);
+  }
+  .search-wrap.open .suggestions { display: block; }
+  .suggestions li {
+    display: flex; align-items: center; gap: 14px; padding: 6px 20px; cursor: pointer;
+  }
+  .suggestions li svg { color: var(--muted); flex: none; }
+  .suggestions li.active, .suggestions li:hover { background: var(--surface-2); }
+
+  /* ---------- home view ---------- */
+  #home {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    padding: 12vh 16px 0;
+  }
+  #home .logo { font-size: clamp(56px, 12vw, 92px); margin-bottom: 28px; }
+  #home .search-wrap { max-width: 584px; }
+  .home-buttons { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    background: var(--surface-2); border: 1px solid transparent; border-radius: 6px;
+    padding: 0 16px; height: 36px; font-size: 14px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--border); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .home-note { margin-top: 32px; font-size: 13px; color: var(--muted); text-align: center; max-width: 520px; }
+
+  /* ---------- results view ---------- */
+  #results { display: none; flex: 1; }
+  body.searching #home { display: none; }
+  body.searching #results { display: block; }
+  body.searching .topbar { display: none; }
+
+  .res-header {
+    display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+    padding: 20px 16px 0 24px; border-bottom: 1px solid var(--border);
+  }
+  .res-header .logo { font-size: 30px; }
+  .res-header .search-wrap { max-width: 690px; flex: 1; min-width: 240px; }
+  .res-header .right { margin-left: auto; }
+  .tabs { display: flex; gap: 4px; width: 100%; padding-left: 0; margin-top: 4px; overflow-x: auto; }
+  .tabs button {
+    background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer;
+    padding: 10px 12px; font-size: 14px; color: var(--muted); white-space: nowrap;
+  }
+  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tabs button:hover { color: var(--text); }
+
+  .res-body {
+    display: grid; grid-template-columns: minmax(0, 652px) minmax(0, 370px);
+    gap: 48px; padding: 16px 16px 48px 24px;
+  }
+  @media (min-width: 900px) { .res-body, .tabs { padding-left: 170px; } .res-header { padding-left: 24px; } }
+  @media (max-width: 899px) { .res-body { grid-template-columns: 1fr; gap: 24px; } }
+
+  .stats { color: var(--muted); font-size: 14px; margin: 4px 0 20px; }
+  .didyoumean { margin: 0 0 20px; font-size: 18px; }
+  .didyoumean a { font-style: italic; font-weight: 600; }
+
+  .result { margin-bottom: 28px; }
+  .result .site { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .result .favicon {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2);
+    display: grid; place-items: center; flex: none; font-weight: 700; font-size: 13px;
+  }
+  .result .site-name { color: var(--text); line-height: 1.2; }
+  .result .site-url { color: var(--muted); font-size: 12px; line-height: 1.2; word-break: break-all; }
+  .result h3 { margin: 6px 0 4px; font-size: 20px; font-weight: 400; line-height: 1.3; }
+  .result h3 a:visited { color: var(--visited); }
+  .result p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.58; }
+  .result p b { color: var(--text); }
+  .result .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .web-box {
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 24px;
+    font-size: 14px;
+  }
+  .web-box strong { display: block; margin-bottom: 8px; }
+  .web-box .engines { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border);
+    border-radius: 16px; padding: 4px 12px; color: var(--text); font-size: 14px;
+  }
+  .chip:hover { background: var(--surface-2); text-decoration: none; }
+
+  .panel {
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden; align-self: start;
+  }
+  .panel img { width: 100%; max-height: 260px; object-fit: cover; display: block; background: var(--surface-2); }
+  .panel .inner { padding: 16px; }
+  .panel h2 { margin: 0; font-size: 26px; font-weight: 500; }
+  .panel .desc { color: var(--muted); font-size: 14px; margin-bottom: 12px; }
+  .panel p { margin: 0 0 8px; font-size: 14px; }
+
+  .pager { display: flex; align-items: center; gap: 8px; justify-content: center; margin: 32px 0; flex-wrap: wrap; }
+  .pager button {
+    background: none; border: 0; cursor: pointer; color: var(--link); padding: 6px 10px; border-radius: 6px; font-size: 14px;
+  }
+  .pager button:hover:not(:disabled) { background: var(--surface-2); }
+  .pager button.current { color: var(--text); font-weight: 700; cursor: default; }
+  .pager button:disabled { color: var(--muted); cursor: default; }
+
+  .images-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .images-grid a { display: block; color: var(--text); font-size: 12px; }
+  .images-grid img {
+    width: 100%; height: 140px; object-fit: cover; border-radius: 8px; background: var(--surface-2); display: block;
+  }
+  .images-grid span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; color: var(--muted); }
+  body.tab-images .res-body { grid-template-columns: 1fr; padding-right: 24px; }
+  body.tab-images #panel { display: none; }
+
+  .skeleton { background: var(--surface-2); border-radius: 6px; height: 14px; margin: 8px 0; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+  .msg { color: var(--muted); padding: 24px 0; }
+
+  footer {
+    background: var(--surface-2); color: var(--muted); font-size: 13px;
+    padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between;
+  }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ======================= HOME ======================= -->
+<div class="topbar">
+  <a href="https://en.wikipedia.org/wiki/Special:Random" target="_blank" rel="noopener">Random article</a>
+  <button class="icon-btn theme-toggle" title="Toggle dark mode" aria-label="Toggle dark mode">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36A5.4 5.4 0 0 1 12 3.9 5.4 5.4 0 0 1 12.36 3z"/></svg>
+  </button>
+</div>
+
+<main id="home">
+  <div class="logo" data-home>
+    <span>else</span><svg class="lens" viewBox="0 0 32 32" aria-hidden="true"><circle cx="13" cy="13" r="8.5" fill="none" stroke="var(--accent)" stroke-width="4.5"/><path d="M19.5 19.5l7.5 7.5" stroke="var(--accent-2)" stroke-width="4.5" stroke-linecap="round"/></svg><span class="alt">where</span>
+  </div>
+  <form class="search-form" autocomplete="off" role="search">
+    <div class="search-wrap" style="width:min(584px, calc(100vw - 32px))">
+      <div class="search-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4" stroke-linecap="round"/></svg>
+        <input type="text" name="q" aria-label="Search" placeholder="Search anything" autofocus>
+        <button type="button" class="icon-btn clear-btn" aria-label="Clear">
+          <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <ul class="suggestions" role="listbox"></ul>
+    </div>
+    <div class="home-buttons">
+      <button type="submit" class="btn">Elsewhere Search</button>
+      <button type="button" class="btn" id="go-direct">Take me there</button>
+    </div>
+  </form>
+  <p class="home-note">Results come from Wikipedia and Wikimedia Commons. Every results page also has one-click links to run the same search on the whole web.</p>
+</main>
+
+<!-- ======================= RESULTS ======================= -->
+<section id="results">
+  <header class="res-header">
+    <div class="logo" data-home>
+      <span>else</span><svg class="lens" viewBox="0 0 32 32" aria-hidden="true"><circle cx="13" cy="13" r="8.5" fill="none" stroke="var(--accent)" stroke-width="4.5"/><path d="M19.5 19.5l7.5 7.5" stroke="var(--accent-2)" stroke-width="4.5" stroke-linecap="round"/></svg><span class="alt">where</span>
+    </div>
+    <form class="search-form" autocomplete="off" role="search" style="flex:1;max-width:690px;min-width:240px">
+      <div class="search-wrap">
+        <div class="search-box">
+          <input type="text" name="q" aria-label="Search">
+          <button type="button" class="icon-btn clear-btn" aria-label="Clear">
+            <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <button type="submit" class="icon-btn" aria-label="Search">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <ul class="suggestions" role="listbox"></ul>
+      </div>
+    </form>
+    <div class="right">
+      <button class="icon-btn theme-toggle" title="Toggle dark mode" aria-label="Toggle dark mode">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36A5.4 5.4 0 0 1 12 3.9 5.4 5.4 0 0 1 12.36 3z"/></svg>
+      </button>
+    </div>
+    <nav class="tabs">
+      <button data-tab="all" class="active">All</button>
+      <button data-tab="images">Images</button>
+      <button data-tab="news">News ↗</button>
+      <button data-tab="videos">Videos ↗</button>
+      <button data-tab="maps">Maps ↗</button>
+    </nav>
+  </header>
+
+  <div class="res-body">
+    <div id="list"></div>
+    <aside id="panel"></aside>
+  </div>
+</section>
+
+<footer>
+  <span>Elsewhere Search · results from <a href="https://www.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a></span>
+  <span>
+    <a href="https://www.mediawiki.org/wiki/API:Main_page" target="_blank" rel="noopener">About the data</a>
+  </span>
+</footer>
+
+<script>
+(() => {
+  const WIKI = 'https://en.wikipedia.org';
+  const COMMONS = 'https://commons.wikimedia.org';
+  const PER_PAGE = 10;
+
+  const state = { q: '', tab: 'all', page: 0 };
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const list = $('#list'), panel = $('#panel');
+
+  // ---------- helpers ----------
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  // Wikipedia snippets contain <span class="searchmatch">…</span>. Strip all markup, keep matches bold.
+  function cleanSnippet(html) {
+    const marked = String(html || '')
+      .replace(/<span class="searchmatch">/g, '\u0001').replace(/<\/span>/g, '\u0002')
+      .replace(/<[^>]*>/g, '');
+    const txt = document.createElement('textarea'); txt.innerHTML = marked; // decode entities
+    return esc(txt.value).replace(/\u0001/g, '<b>').replace(/\u0002/g, '</b>');
+  }
+  const wikiUrl = title => `${WIKI}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+  async function getJSON(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  const api = (base, params) => `${base}/w/api.php?` + new URLSearchParams({ format: 'json', origin: '*', ...params });
+
+  // ---------- theme ----------
+  try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+  $$('.theme-toggle').forEach(b => b.addEventListener('click', () => {
+    const cur = document.documentElement.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch {}
+  }));
+
+  // ---------- search forms + autocomplete ----------
+  $$('.search-form').forEach(form => {
+    const input = $('input[name=q]', form), box = $('.search-box', form),
+          wrap = $('.search-wrap', form), sug = $('.suggestions', form);
+    let items = [], active = -1, timer, reqId = 0;
+
+    const close = () => { wrap.classList.remove('open'); active = -1; };
+    const render = () => {
+      sug.innerHTML = items.map((t, i) =>
+        `<li role="option" data-i="${i}" class="${i === active ? 'active' : ''}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4" stroke-linecap="round"/></svg>
+          <span>${esc(t)}</span></li>`).join('');
+      wrap.classList.toggle('open', items.length > 0 && document.activeElement === input);
+    };
+
+    input.addEventListener('input', () => {
+      box.classList.toggle('has-text', !!input.value);
+      clearTimeout(timer);
+      const v = input.value.trim();
+      if (!v) { items = []; close(); return; }
+      timer = setTimeout(async () => {
+        const id = ++reqId;
+        try {
+          const d = await getJSON(api(WIKI, { action: 'opensearch', search: v, limit: 8, namespace: 0 }));
+          if (id !== reqId) return;
+          items = d[1] || []; active = -1; render();
+        } catch { /* suggestions are optional */ }
+      }, 150);
+    });
+    input.addEventListener('keydown', e => {
+      if (!wrap.classList.contains('open')) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        // cycle through -1 (nothing selected) .. items.length-1
+        const n = items.length + 1;
+        active = ((active + 1 + (e.key === 'ArrowDown' ? 1 : -1)) % n + n) % n - 1;
+        if (active >= 0) input.value = items[active];
+        render();
+      } else if (e.key === 'Escape') close();
+    });
+    input.addEventListener('blur', () => setTimeout(close, 150));
+    input.addEventListener('focus', () => { if (items.length && input.value) render(); });
+    sug.addEventListener('mousedown', e => {
+      const li = e.target.closest('li'); if (!li) return;
+      e.preventDefault();
+      input.value = items[+li.dataset.i]; close(); submit(input.value);
+    });
+    $('.clear-btn', form).addEventListener('click', () => {
+      input.value = ''; box.classList.remove('has-text'); items = []; close(); input.focus();
+    });
+    form.addEventListener('submit', e => { e.preventDefault(); close(); submit(input.value); });
+  });
+
+  // "Take me there": open the best match directly (or a random article if empty)
+  $('#go-direct').addEventListener('click', async () => {
+    const q = $('#home input[name=q]').value.trim();
+    if (!q) { location.href = `${WIKI}/wiki/Special:Random`; return; }
+    try {
+      const d = await getJSON(api(WIKI, { action: 'query', list: 'search', srsearch: q, srlimit: 1 }));
+      const hit = d.query.search[0];
+      location.href = hit ? wikiUrl(hit.title) : `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
+    } catch { submit(q); }
+  });
+
+  $$('[data-home]').forEach(l => l.addEventListener('click', () => {
+    history.pushState(null, '', location.pathname);
+    route();
+  }));
+
+  $$('.tabs button').forEach(b => b.addEventListener('click', () => {
+    const tab = b.dataset.tab, q = encodeURIComponent(state.q);
+    const ext = {
+      news: `https://news.google.com/search?q=${q}`,
+      videos: `https://www.youtube.com/results?search_query=${q}`,
+      maps: `https://www.openstreetmap.org/search?query=${q}`,
+    };
+    if (ext[tab]) { window.open(ext[tab], '_blank', 'noopener'); return; }
+    navigate(state.q, tab, 0);
+  }));
+
+  function submit(q) {
+    q = q.trim();
+    if (!q) return;
+    navigate(q, state.tab === 'images' && document.body.classList.contains('searching') ? 'images' : 'all', 0);
+  }
+
+  function navigate(q, tab, page) {
+    const p = new URLSearchParams({ q });
+    if (tab !== 'all') p.set('tab', tab);
+    if (page) p.set('page', page + 1);
+    history.pushState(null, '', '?' + p);
+    route();
+  }
+
+  // ---------- routing ----------
+  function route() {
+    const p = new URLSearchParams(location.search);
+    state.q = (p.get('q') || '').trim();
+    state.tab = p.get('tab') === 'images' ? 'images' : 'all';
+    state.page = Math.max(0, (parseInt(p.get('page'), 10) || 1) - 1);
+
+    $$('input[name=q]').forEach(i => { i.value = state.q; i.closest('.search-box').classList.toggle('has-text', !!state.q); });
+    document.body.classList.toggle('searching', !!state.q);
+    document.body.classList.toggle('tab-images', state.tab === 'images');
+    $$('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+
+    if (!state.q) { document.title = 'Elsewhere Search'; return; }
+    document.title = `${state.q} - Elsewhere Search`;
+    window.scrollTo(0, 0);
+    state.tab === 'images' ? searchImages() : searchAll();
+  }
+  window.addEventListener('popstate', route);
+
+  // ---------- web search shortcuts ----------
+  function webBox(q) {
+    const e = encodeURIComponent(q);
+    const engines = [
+      ['Google', `https://www.google.com/search?q=${e}`],
+      ['Bing', `https://www.bing.com/search?q=${e}`],
+      ['DuckDuckGo', `https://duckduckgo.com/?q=${e}`],
+      ['Brave', `https://search.brave.com/search?q=${e}`],
+      ['YouTube', `https://www.youtube.com/results?search_query=${e}`],
+    ];
+    return `<div class="web-box"><strong>Search the whole web for “${esc(q)}”</strong>
+      <div class="engines">${engines.map(([n, u]) =>
+        `<a class="chip" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join('')}</div></div>`;
+  }
+
+  const loading = n => Array.from({ length: n }, () =>
+    `<div class="result"><div class="skeleton" style="width:30%"></div><div class="skeleton" style="width:65%;height:20px"></div><div class="skeleton"></div><div class="skeleton" style="width:85%"></div></div>`).join('');
+
+  // ---------- "All" results ----------
+  let searchToken = 0;
+  async function searchAll() {
+    const token = ++searchToken, { q, page } = state;
+    list.innerHTML = loading(5);
+    panel.innerHTML = '';
+    const t0 = performance.now();
+    try {
+      const d = await getJSON(api(WIKI, {
+        action: 'query', list: 'search', srsearch: q, srlimit: PER_PAGE,
+        sroffset: page * PER_PAGE, srinfo: 'totalhits|suggestion', srprop: 'snippet|timestamp|wordcount',
+      }));
+      if (token !== searchToken) return;
+      const hits = d.query.search, info = d.query.searchinfo || {};
+      const secs = ((performance.now() - t0) / 1000).toFixed(2);
+      let html = '';
+      if (info.suggestion) {
+        html += `<p class="didyoumean">Did you mean: <a href="?q=${encodeURIComponent(info.suggestion)}" data-q="${esc(info.suggestion)}">${esc(info.suggestion)}</a></p>`;
+      }
+      html += `<div class="stats">About ${(info.totalhits || 0).toLocaleString()} results (${secs} seconds)</div>`;
+      if (page === 0) html += webBox(q);
+      if (!hits.length) {
+        html += `<div class="msg">No encyclopedia results for <b>${esc(q)}</b>. Try the web search links above, or check the spelling.</div>`;
+      }
+      html += hits.map(h => {
+        const url = wikiUrl(h.title);
+        const date = new Date(h.timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        return `<div class="result">
+          <div class="site"><div class="favicon">W</div>
+            <div><div class="site-name">Wikipedia</div><div class="site-url">en.wikipedia.org › wiki › ${esc(h.title)}</div></div></div>
+          <h3><a href="${url}" target="_blank" rel="noopener">${esc(h.title)}</a></h3>
+          <p>${cleanSnippet(h.snippet)}…</p>
+          <div class="meta">Updated ${date} · ${h.wordcount.toLocaleString()} words</div>
+        </div>`;
+      }).join('');
+      html += pager(info.totalhits || 0);
+      list.innerHTML = html;
+      wirePager();
+      $$('.didyoumean a', list).forEach(a => a.addEventListener('click', e => { e.preventDefault(); navigate(a.dataset.q, 'all', 0); }));
+      if (hits.length && page === 0) knowledgePanel(hits[0].title, token);
+    } catch (err) {
+      if (token !== searchToken) return;
+      list.innerHTML = `<div class="msg">Couldn't reach the search service (${esc(err.message)}). Check your internet connection.</div>` + webBox(q);
+    }
+  }
+
+  function pager(total) {
+    const pages = Math.min(Math.ceil(total / PER_PAGE), 10); // Wikipedia caps offsets; keep it tidy
+    if (pages <= 1) return '';
+    const cur = state.page;
+    const start = Math.max(0, Math.min(cur - 4, pages - 10)), end = Math.min(pages, start + 10);
+    let h = `<nav class="pager"><button data-p="${cur - 1}" ${cur === 0 ? 'disabled' : ''}>‹ Previous</button>`;
+    for (let i = start; i < end; i++) h += `<button data-p="${i}" class="${i === cur ? 'current' : ''}">${i + 1}</button>`;
+    h += `<button data-p="${cur + 1}" ${cur >= pages - 1 ? 'disabled' : ''}>Next ›</button></nav>`;
+    return h;
+  }
+  function wirePager() {
+    $$('.pager button', list).forEach(b => b.addEventListener('click', () => {
+      const p = +b.dataset.p;
+      if (!b.disabled && p !== state.page) navigate(state.q, state.tab, p);
+    }));
+  }
+
+  async function knowledgePanel(title, token) {
+    try {
+      const s = await getJSON(`${WIKI}/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+      if (token !== searchToken || s.type === 'disambiguation') return;
+      const img = s.originalimage?.source || s.thumbnail?.source;
+      panel.innerHTML = `<div class="panel">
+        ${img ? `<img src="${esc(img)}" alt="${esc(s.title)}">` : ''}
+        <div class="inner">
+          <h2>${esc(s.title)}</h2>
+          ${s.description ? `<div class="desc">${esc(s.description)}</div>` : ''}
+          <p>${esc(s.extract)}</p>
+          <a href="${esc(s.content_urls?.desktop?.page || wikiUrl(title))}" target="_blank" rel="noopener">Read more on Wikipedia ↗</a>
+        </div></div>`;
+    } catch { /* panel is optional */ }
+  }
+
+  // ---------- Images ----------
+  async function searchImages() {
+    const token = ++searchToken, { q } = state;
+    panel.innerHTML = '';
+    list.innerHTML = `<div class="images-grid">${'<div><div class="skeleton" style="height:140px"></div></div>'.repeat(12)}</div>`;
+    try {
+      const d = await getJSON(api(COMMONS, {
+        action: 'query', generator: 'search', gsrsearch: `filetype:bitmap ${q}`, gsrnamespace: 6, gsrlimit: 40,
+        prop: 'imageinfo', iiprop: 'url', iiurlwidth: 320,
+      }));
+      if (token !== searchToken) return;
+      const pages = Object.values(d.query?.pages || {}).sort((a, b) => a.index - b.index);
+      if (!pages.length) { list.innerHTML = `<div class="msg">No images found for <b>${esc(q)}</b>.</div>` + webBox(q); return; }
+      list.innerHTML = `<div class="images-grid">${pages.map(p => {
+        const ii = p.imageinfo?.[0]; if (!ii) return '';
+        const name = p.title.replace(/^File:/, '').replace(/\.[^.]+$/, '');
+        return `<a href="${esc(ii.descriptionurl)}" target="_blank" rel="noopener" title="${esc(name)}">
+          <img loading="lazy" src="${esc(ii.thumburl || ii.url)}" alt="${esc(name)}"><span>${esc(name)}</span></a>`;
+      }).join('')}</div>`;
+    } catch (err) {
+      if (token !== searchToken) return;
+      list.innerHTML = `<div class="msg">Couldn't load images (${esc(err.message)}).</div>`;
+    }
+  }
+
+  route();
+})();
+</script>
+</body>
+</html>
