@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@mercuryworkshop/bare-mux": "2.1.7",
-    "@mercuryworkshop/epoxy-transport": "2.1.28",
+    "@mercuryworkshop/epoxy-transport": "2.1.29",
     "@mercuryworkshop/wisp-js": "0.3.3",
     "@titaniumnetwork-dev/ultraviolet": "3.2.10",
     "express": "5.1.0"

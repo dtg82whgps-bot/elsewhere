@@ -73,7 +73,7 @@ WantedBy=multi-user.target
 EOF
 
 # ---------- HTTPS address ----------
-IP="$(curl -fsS --max-time 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address || curl -fsS --max-time 10 https://api.ipify.org)"
+IP="${PUBLIC_IP:-$(curl -fsS --max-time 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address || curl -fsS --max-time 10 https://api.ipify.org)}"
 DOMAIN="${IP//./-}.sslip.io"
 cat > /etc/caddy/Caddyfile <<EOF
 $DOMAIN {
