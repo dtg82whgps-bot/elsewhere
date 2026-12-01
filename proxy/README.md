@@ -10,6 +10,24 @@ The proxy engine is [Ultraviolet](https://github.com/titaniumnetwork-dev/Ultravi
 
 ---
 
+## Option VPS (recommended): your own server, set up from your phone
+
+1. On DigitalOcean: **Create → Droplets**. Pick **Ubuntu 24.04**, the cheapest **Basic** plan, and set a **root password**.
+2. Open **Advanced options → Add Initialization scripts (free)** and paste:
+
+   ```bash
+   #!/bin/bash
+   PASSWORD='put-your-password-here'
+   curl -fsSL https://raw.githubusercontent.com/dtg82whgps-bot/elsewhere/claude/quirky-volta-mcdhz7/proxy/vps-setup.sh | PASSWORD="$PASSWORD" bash
+   ```
+
+3. Create the Droplet. After about 5 minutes, open `https://YOUR-IP-WITH-DASHES.sslip.io`. For example, IP `164.90.12.34` becomes `https://164-90-12-34.sslip.io`.
+
+To run these commands, use the Droplet's **Console** button:
+- `elsewhere-password` changes the password.
+- `elsewhere-update` gets the newest version.
+- `cat /var/log/elsewhere-setup.log` shows the setup log if something went wrong.
+
 ## Option A: put it online (use it from any device)
 
 This uses [Render](https://render.com). It has a free plan, and you don't need to install anything.
