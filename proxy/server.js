@@ -13,7 +13,8 @@ import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkgDir = (name) => path.join(here, "node_modules", name);
 const PORT = Number(process.env.PORT) || 8080;
-const HOST = process.env.HOST || "0.0.0.0"; // the VPS setup uses 127.0.0.1 so only Caddy (HTTPS) can reach it
+// "--local" (or HOST=127.0.0.1) keeps it reachable only from this computer: Caddy or Tailscale sits in front.
+const HOST = process.env.HOST || (process.argv.includes("--local") ? "127.0.0.1" : "0.0.0.0");
 const SESSION_DAYS = 30;
 
 // ---------- password ----------
