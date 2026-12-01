@@ -1,0 +1,22 @@
+{
+  "name": "elsewhere-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal, password-protected web proxy that hosts the Elsewhere start page.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "set-password": "node set-password.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@mercuryworkshop/bare-mux": "2.1.7",
+    "@mercuryworkshop/epoxy-transport": "2.1.28",
+    "@mercuryworkshop/wisp-js": "0.3.3",
+    "@titaniumnetwork-dev/ultraviolet": "3.2.10",
+    "express": "5.1.0"
+  }
+}
